@@ -99,6 +99,29 @@ JavaScript:-
 const element = React.createElement('h1', null, 'Hello, Suman!');
 ```
 
+
+### React Fragments
+When returning multiple elements from a component, you must wrap them in a single parent. Instead of adding an unnecessary `<div>` to the DOM, React provides Fragments.
+```jsx
+// Instead of this:
+return (
+  <div>
+    <h1>Hello</h1>
+    <p>World</p>
+  </div>
+);
+
+// Do this using Fragments:
+return (
+  <>
+    <h1>Hello</h1>
+    <p>World</p>
+  </>
+); // This is shorthand for <React.Fragment>
+```
+**Notable Conditions & Best Practices:**
+- If you need to pass a `key` prop to a fragment (e.g., inside a `.map()`), you cannot use the `<> </>` shorthand. You must use `<React.Fragment key={id}>`.
+
 ---
 
 ## V. Component Creation & call :-
@@ -556,6 +579,11 @@ const App = () => {
 export default App;
 ```
 
+
+**Notable Conditions & Best Practices:**
+- **State updates are asynchronous & batched**: If you call `setCounter(counter + 1)` and immediately `console.log(counter)` on the next line, it will print the *old* value. React batches state updates for performance.
+- If your new state depends on the previous state, use the callback function version of the setter: `setCounter((prevCounter) => prevCounter + 1)`.
+
 ---
 
 ## XIII. Map :-
@@ -606,6 +634,10 @@ const App = () => {
 export default App;
 ```
 **Note :-** To show list of Array use Map.
+
+
+**Notable Conditions & Best Practices:**
+- **Avoid using array indexes as keys**: If the list order can change, items can be added, or removed, using indexes as keys can cause rendering bugs and performance issues. Always try to use a unique ID from your data (like `data.id`).
 
 ---
 
@@ -665,6 +697,32 @@ export default App;
 ```
 **Note :-** If empty array `[]` (dependency array) is blank, then useEffect runs just onces. but if we pass something, if that thing chang then useEffect rerender again.
 
+
+### Component Lifecycle with useEffect
+The `useEffect` hook can replicate the old class component lifecycle methods:
+- **ComponentDidMount (Mounting)**: Run once when component loads. Use an empty dependency array `[]`.
+- **ComponentDidUpdate (Updating)**: Run when specific variables change. Pass those variables in the dependency array `[count]`.
+- **ComponentWillUnmount (Unmounting)**: Run a cleanup function before the component is removed from the screen.
+
+### Cleanup Functions
+If you set up an event listener, a timer (setInterval), or a subscription inside `useEffect`, you must clean it up to prevent memory leaks.
+```jsx
+useEffect(() => {
+    const timer = setInterval(() => {
+        console.log("Timer running");
+    }, 1000);
+
+    // Cleanup function runs when component unmounts or before re-running the effect
+    return () => {
+        clearInterval(timer);
+        console.log("Cleanup: Timer stopped");
+    };
+}, []);
+```
+
+**Notable Conditions & Best Practices:**
+- **Rules of Hooks**: Only call hooks at the top level of your component. Never call them inside loops, conditions, or nested functions.
+
 ---
 
 ## XVII. Data Fetching from API :-
@@ -722,6 +780,10 @@ const Form = () => {
 }
 export default Form;
 ```
+
+
+**Notable Conditions & Best Practices:**
+- **Controlled vs Uncontrolled Components**: The example above is a "Controlled Component" because the form data is handled by the React state (`value={name}`). An "Uncontrolled Component" is where form data is handled by the DOM itself, typically using `useRef` to get values when the form is submitted. Controlled components are generally recommended in React.
 
 ---
 
@@ -881,6 +943,34 @@ const Home = () => {
 export default Home;
 ```
 
+
+### Nested Routes & Outlet (React Router v6)
+You can nest routes inside one another. The `<Outlet />` component is used in parent route elements to render their child route elements.
+```jsx
+import { Outlet, Link } from "react-router-dom";
+
+const Dashboard = () => {
+  return (
+    <div>
+      <h1>Dashboard Menu</h1>
+      <nav>
+        <Link to="profile">Profile</Link> | <Link to="settings">Settings</Link>
+      </nav>
+      <hr />
+      {/* Child routes will be rendered here */}
+      <Outlet /> 
+    </div>
+  );
+};
+```
+And in `App.jsx`:
+```jsx
+<Route path="/dashboard" element={<Dashboard />}>
+  <Route path="profile" element={<Profile />} />
+  <Route path="settings" element={<Settings />} />
+</Route>
+```
+
 ---
 
 ## XXIII. React-Router-Hooks - [ useParams, useLocation, useNavigate ] :-
@@ -1015,6 +1105,13 @@ Suppose Indian Government wants to send some money to his janta (people) then, f
 ```
 भारत सरकार को अपने जनता को धन राशि भेजने के लिए इन सबसे गुजरना पड़ता था, ये था जब useContext नहीं आया था।
 
+
+**Notable Conditions & Best Practices:**
+- **Prop Drilling vs Context API vs Redux**:
+  - **Prop Drilling**: Passing props down 1-2 levels. Perfectly fine and usually preferred for simple data.
+  - **Context API**: Passing data (like theme, auth user) to many components at different nesting levels. Good for low-frequency updates.
+  - **Redux Toolkit**: Complex global state management with high-frequency updates and complex business logic.
+
 ### Let's understands useContext :-
 **Step 1 :- Create a Context**
 **MyContext.jsx :-**
@@ -1082,6 +1179,102 @@ export default People;
 ```
 
 ---
+
+
+---
+
+## XXVI. Advanced Hooks [ useRef, useMemo, useCallback ]
+
+### 1. useRef
+The `useRef` hook allows you to persist values between renders without causing a re-render. It is commonly used to access DOM elements directly.
+```jsx
+import React, { useRef } from 'react';
+
+const TextInputWithFocusButton = () => {
+  const inputEl = useRef(null);
+  
+  const onButtonClick = () => {
+    // `current` points to the mounted text input element
+    inputEl.current.focus();
+  };
+  
+  return (
+    <>
+      <input ref={inputEl} type="text" />
+      <button onClick={onButtonClick}>Focus the input</button>
+    </>
+  );
+}
+export default TextInputWithFocusButton;
+```
+
+### 2. useMemo
+Used to memoize (cache) expensive calculations so they are not re-calculated on every render.
+```jsx
+const expensiveCalculation = (num) => {
+  console.log("Calculating...");
+  for (let i = 0; i < 1000000000; i++) { num += 1; }
+  return num;
+};
+
+// Only re-calculates when `count` changes
+const calculation = useMemo(() => expensiveCalculation(count), [count]);
+```
+
+### 3. useCallback
+Returns a memoized version of the callback function that only changes if one of the dependencies has changed. Useful when passing callbacks to optimized child components that rely on reference equality to prevent unnecessary renders.
+```jsx
+const memoizedCallback = useCallback(
+  () => {
+    doSomething(a, b);
+  },
+  [a, b],
+);
+```
+
+---
+
+## XXVII. Custom Hooks
+Custom hooks let you extract component logic into reusable functions. A custom hook is just a JavaScript function whose name starts with "use" and that may call other Hooks.
+
+**useFetch.js (Custom Hook):**
+```jsx
+import { useState, useEffect } from "react";
+
+const useFetch = (url) => {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    fetch(url)
+      .then((res) => res.json())
+      .then((data) => {
+        setData(data);
+        setLoading(false);
+      })
+      .catch((err) => {
+        setError(err);
+        setLoading(false);
+      });
+  }, [url]);
+
+  return { data, loading, error };
+};
+export default useFetch;
+```
+**Using the Custom Hook in App.jsx:**
+```jsx
+const App = () => {
+  const { data, loading, error } = useFetch("https://jsonplaceholder.typicode.com/todos");
+
+  if (loading) return <p>Loading...</p>;
+  if (error) return <p>Error occurred!</p>;
+
+  return <div>{JSON.stringify(data)}</div>;
+}
+export default App;
+```
 
 ## Redux - Toolkit
 ### Terminology :-
@@ -1176,4 +1369,38 @@ const App = () => {
     );
 }
 export default App;
+```
+
+
+### Handling Asynchronous Logic (createAsyncThunk)
+To handle async logic (like API fetching) in Redux Toolkit, we use `createAsyncThunk`.
+```jsx
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+
+// 1. Create the thunk
+export const fetchUserById = createAsyncThunk(
+  'users/fetchByIdStatus',
+  async (userId, thunkAPI) => {
+    const response = await fetch(`https://jsonplaceholder.typicode.com/users/${userId}`);
+    return await response.json();
+  }
+)
+
+// 2. Add extraReducers to the slice
+const userSlice = createSlice({
+  name: 'users',
+  initialState: { entities: [], loading: 'idle' },
+  reducers: {},
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchUserById.pending, (state) => {
+        state.loading = 'loading';
+      })
+      .addCase(fetchUserById.fulfilled, (state, action) => {
+        state.loading = 'succeeded';
+        state.entities.push(action.payload);
+      })
+  },
+})
+export default userSlice.reducer;
 ```
